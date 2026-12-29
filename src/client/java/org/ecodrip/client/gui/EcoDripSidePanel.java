@@ -1,12 +1,12 @@
 package org.ecodrip.client.gui;
 
-import org.ecodrip.client.EcoDripClientState;
-import org.ecodrip.client.tracking.DropTracker;
-
 public final class EcoDripSidePanel {
     private boolean open;
     private int x;
     private int y;
+    private int count;
+    private int goal = 1;
+    private boolean active;
 
     public boolean isOpen() {
         return open;
@@ -21,29 +21,14 @@ public final class EcoDripSidePanel {
         this.y = y;
     }
 
-    public String summaryText() {
-        DropTracker drops = EcoDripClientState.drops();
-        return "EcoDrip | " + drops.count() + "/" + drops.goal() + (drops.active() ? " ARMED" : " IDLE");
+    public void sync(int count, int goal, boolean active) {
+        this.count = count;
+        this.goal = Math.max(1, goal);
+        this.active = active;
     }
 
-    public boolean handleAction(int actionIndex) {
-        DropTracker drops = EcoDripClientState.drops();
-        return switch (actionIndex) {
-            case 0 -> {
-                if (drops.active()) drops.stop();
-                else drops.start(drops.goal());
-                yield true;
-            }
-            case 1 -> {
-                if (!drops.active()) drops.start(drops.goal());
-                yield drops.recordManualDrop();
-            }
-            case 2 -> {
-                drops.reset();
-                yield true;
-            }
-            default -> false;
-        };
+    public String summaryText() {
+        return "EcoDrip | " + count + "/" + goal + (active ? " ARMED" : " IDLE");
     }
 
     public int x() {
