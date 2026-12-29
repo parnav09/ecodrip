@@ -1,72 +1,56 @@
-package org.ecodrip.client;
+package org.ecodrip.client.gui;
 
-import com.mojang.blaze3d.platform.InputConstants;
-import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
-import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
-import net.minecraft.client.KeyMapping;
-import net.minecraft.client.gui.screens.inventory.EnchantmentScreen;
-import net.minecraft.resources.Identifier;
-import org.ecodrip.EcoDrip;
-import org.ecodrip.client.gui.EcoDripSidePanel;
+import org.ecodrip.client.EcoDripClientState;
 import org.ecodrip.client.tracking.DropTracker;
-import org.ecodrip.client.tracking.EcoDripHud;
-import org.lwjgl.glfw.GLFW;
 
-public final class EcoDripClient implements ClientModInitializer {
-    private static final EcoDripSidePanel PANEL = new EcoDripSidePanel();
-    private static KeyMapping hudToggleKey;
+public final class EcoDripSidePanel {
+    private boolean open;
+    private int x;
+    private int y;
 
-    @Override
-    public void onInitializeClient() {
-        EcoDripHud.initialize();
+    public boolean isOpen() {
+        return open;
+    }
 
-        KeyMapping.Category category = KeyMapping.Category.register(
-                Identifier.fromNamespaceAndPath(EcoDrip.MOD_ID, "main")
-        );
-        hudToggleKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-                "key.ecodrip.toggle_hud",
-                InputConstants.Type.KEYSYM,
-                GLFW.GLFW_KEY_G,
-                category
-        ));
+    public void toggle() {
+        open = !open;
+    }
 
-        ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            while (hudToggleKey.consumeClick()) {
-                DropTracker tracker = EcoDripClientState.drops();
-                if (tracker.active()) tracker.stop();
-                else tracker.start(tracker.goal());
+    public void setPosition(int x, int y) {
+        this.x = x;
+        this.y = y;
+    }
+
+    public String summaryText() {
+        DropTracker drops = EcoDripClientState.drops();
+        return "EcoDrip | " + drops.count() + "/" + drops.goal() + (drops.active() ? " ARMED" : " IDLE");
+    }
+
+    public boolean handleAction(int actionIndex) {
+        DropTracker drops = EcoDripClientState.drops();
+        return switch (actionIndex) {
+            case 0 -> {
+                if (drops.active()) drops.stop();
+                else drops.start(drops.goal());
+                yield true;
             }
-        });
+            case 1 -> {
+                if (!drops.active()) drops.start(drops.goal());
+                yield drops.recordManualDrop();
+            }
+            case 2 -> {
+                drops.reset();
+                yield true;
+            }
+            default -> false;
+        };
+    }
 
-        ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
-            if (!(screen instanceof EnchantmentScreen)) return;
+    public int x() {
+        return x;
+    }
 
-            int iconX = 8;
-            int iconY = 8;
-            int iconW = 56;
-            int iconH = 18;
-
-            ScreenEvents.afterRender(screen).register((scr, graphics, mouseX, mouseY, delta) -> {
-                graphics.fill(iconX, iconY, iconX + iconW, iconY + iconH, 0xE6181C24);
-                graphics.text(client.font, "EcoDrip", iconX + 8, iconY + 5, 0xFF67E8F9, false);
-
-                PANEL.setPosition(iconX, iconY + iconH + 4);
-                PANEL.render(graphics, client.font);
-            });
-
-            ScreenEvents.afterMouseClick(screen).register((scr, click, consumed) -> {
-                if (consumed) return;
-                if (click.button() == 0 && click.x() >= iconX && click.x() <= iconX + iconW
-                        && click.y() >= iconY && click.y() <= iconY + iconH) {
-                    PANEL.toggle();
-                    return;
-                }
-                PANEL.mouseClicked(click.x(), click.y(), click.button());
-            });
-        });
-
-        EcoDrip.LOGGER.info("EcoDrip client initialized.");
+    public int y() {
+        return y;
     }
 }
