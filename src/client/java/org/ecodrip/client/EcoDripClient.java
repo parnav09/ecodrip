@@ -13,7 +13,6 @@ import org.ecodrip.EcoDrip;
 import org.ecodrip.client.gui.EcoDripSidePanel;
 import org.ecodrip.client.tracking.DropTracker;
 import org.ecodrip.client.tracking.EcoDripHud;
-import org.lwjgl.glfw.GLFW;
 
 public final class EcoDripClient implements ClientModInitializer {
     private static final EcoDripSidePanel PANEL = new EcoDripSidePanel();
@@ -29,7 +28,7 @@ public final class EcoDripClient implements ClientModInitializer {
         toggleKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.ecodrip.toggle",
                 InputConstants.Type.KEYSYM,
-                GLFW.GLFW_KEY_K,
+                InputConstants.KEY_K,
                 category
         ));
 
@@ -43,8 +42,23 @@ public final class EcoDripClient implements ClientModInitializer {
             if (!(screen instanceof EnchantmentScreen)) return;
 
             ScreenKeyboardEvents.afterKeyPress(screen).register((scr, keyEvent) -> {
-                if (toggleKey.matches(keyEvent)) {
+                if (keyEvent.key() == InputConstants.KEY_K) {
                     togglePanelAndHud();
+                }
+            });
+
+            ScreenEvents.afterRender(screen).register((scr, graphics, mouseX, mouseY, delta) -> {
+                DropTracker drops = EcoDripClientState.drops();
+                String badge = "EcoDrip [K]: " + (PANEL.isOpen() ? "ON" : "OFF");
+                graphics.fill(8, 8, 8 + client.font.width(badge) + 8, 22, 0xCC12151C);
+                graphics.text(client.font, badge, 12, 11, 0xFF67E8F9, false);
+
+                if (PANEL.isOpen()) {
+                    String line1 = "Drops: " + drops.count() + " / " + drops.goal();
+                    String line2 = drops.active() ? "Status: ARMED" : "Status: IDLE";
+                    graphics.fill(8, 26, 136, 56, 0xE612151C);
+                    graphics.text(client.font, line1, 12, 30, 0xFFFFFFFF, false);
+                    graphics.text(client.font, line2, 12, 42, 0xFFCBD5E1, false);
                 }
             });
         });
